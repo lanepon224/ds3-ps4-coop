@@ -1,5 +1,5 @@
 # Dark Souls III co-op for PS4 (beta)
-
+take it and better it dont know if im still going to work on it
 Play Dark Souls III together from start to finish on two jailbroken PS4s. No PC, account or router setup is needed.
 
 **Beta: two players tested adding friends and joining on the same Wi-Fi. Friend codes have not been tested between two homes yet. Back up your save first.** Shared progress changes the save of the player who joins.
