@@ -6,6 +6,8 @@
 #include <fstream>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <sstream>
+#include <vector>
 #include <orbis/MsgDialog.h>
 #include <orbis/UserService.h>
 #include <orbis/libkernel.h>
@@ -146,32 +148,144 @@ void Prepare() {
     }
 }
 
-void FriendMenu(ShadNet::MessageDialog& dialog) {
-    using Choice = ShadNet::MessageDialog::Choice;
-    static std::string saved = s_friend;
-    const std::string text = "Dark Souls III co-op\n\nYour code: " + PrettyCode(s_code) + "\nFriend's code: " + PrettyCode(saved) +
-                             (saved == s_friend ? "\n\nBoth of you have to enter the other one's code."
-                                                : "\n\nSaved. Close and restart the game to use it.");
-    if (dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS, "Enter code", "Close") != Choice::Button1) {
+// friends.txt: one "code name" per line. friend.txt: the code of the one we play with.
+struct Friend {
+    std::string code, name;
+};
+
+static std::vector<Friend> LoadFriends() {
+    std::vector<Friend> friends;
+    const auto add = [&](const std::string& code, const std::string& name) {
+        if (!code.empty() && code != s_code &&
+            std::none_of(friends.begin(), friends.end(), [&](const Friend& f) { return f.code == code; })) {
+            friends.push_back({code, name.empty() ? PrettyCode(code) : name});
+        }
+    };
+    std::istringstream lines{ReadFile("friends.txt")};
+    for (std::string line; std::getline(lines, line);) {
+        const size_t space = line.find(' ');
+        add(CleanCode(line.substr(0, space)), space == std::string::npos ? "" : line.substr(space + 1));
+    }
+    add(CleanCode(ReadFile("friend.txt")), ""); // saved by the first version, which had no list
+    return friends;
+}
+
+static bool SaveFriends(const std::vector<Friend>& friends) {
+    std::string text;
+    for (const Friend& f : friends) {
+        text += f.code + " " + f.name + "\n";
+    }
+    return WriteFile("friends.txt", text);
+}
+
+static void AddFriend(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::string& active) {
+    static constexpr size_t MOST = 50;
+    const auto say = [&](const char* text) { dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_OK); };
+    if (friends.size() >= MOST) {
+        say("Your list is full. Remove somebody first.");
         return;
     }
-    const auto typed = dialog.ShowKeyboard("Your friend's code", saved, ORBIS_TYPE_BASIC_LATIN, false, 16);
+    const auto typed = dialog.ShowKeyboard("Your friend's code", "", ORBIS_TYPE_BASIC_LATIN, false, 16);
     if (!typed || typed->empty()) {
         return;
     }
     const std::string code = CleanCode(*typed);
     if (code.empty() || code == s_code) {
-        dialog.Show(code.empty() ? "That is not a code. It has 10 characters: 0-9 and a-f."
-                                 : "That is your own code. Enter your friend's.",
-                    ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+        say(code.empty() ? "That is not a code. It has 10 characters: 0-9 and a-f."
+                         : "That is your own code. Enter your friend's.");
         return;
     }
-    if (!WriteFile("friend.txt", code)) {
-        dialog.Show("The code could not be saved.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+    if (std::any_of(friends.begin(), friends.end(), [&](const Friend& f) { return f.code == code; })) {
+        say("This friend is in your list already.");
         return;
     }
-    saved = code;
-    dialog.Show("Saved. Close Dark Souls III and start it again.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+    auto name = dialog.ShowKeyboard("A name for this friend", "", ORBIS_TYPE_BASIC_LATIN, false, 16);
+    std::string clean = name.value_or("");
+    std::erase_if(clean, [](char c) { return static_cast<unsigned char>(c) < 0x20; });
+    std::vector<Friend> changed = friends;
+    changed.push_back({code, clean.empty() ? PrettyCode(code) : clean});
+    if (!SaveFriends(changed) || (active.empty() && !WriteFile("friend.txt", code))) {
+        say("Your friend could not be saved.");
+        return;
+    }
+    friends = changed;
+    if (active.empty()) {
+        active = code;
+    }
+    say(active == code ? "Saved. Close Dark Souls III and start it again."
+                       : "Saved. Pick this friend in the list to play together.");
+}
+
+static void ShowFriends(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::string& active) {
+    using Choice = ShadNet::MessageDialog::Choice;
+    using Libraries::Pad::Button;
+    size_t index = 0;
+    while (!friends.empty()) {
+        index = std::min(index, friends.size() - 1);
+        const Friend f = friends[index];
+        const std::string text = fmt::format(
+            "{}\n{}\n\n{}\n\n({}/{})\nPress L1 or R1 to see the next friend", f.name, PrettyCode(f.code),
+            f.code == active ? "You play with this friend" : "Not picked", index + 1, friends.size());
+        const Choice choice = dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS, "Play together",
+                                          "Remove", Button::L1 | Button::R1);
+        if (choice == Choice::L1) {
+            index = (index + friends.size() - 1) % friends.size();
+        } else if (choice == Choice::R1) {
+            index = (index + 1) % friends.size();
+        } else if (choice == Choice::Button1) {
+            if (f.code != active && WriteFile("friend.txt", f.code)) {
+                active = f.code;
+            }
+            dialog.Show(active != f.code   ? "That could not be saved."
+                        : active == s_friend ? "You are set up to play with this friend."
+                                             : "Saved. Close Dark Souls III and start it again.\n\n"
+                                               "Your friend has to pick you too.",
+                        ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+            return;
+        } else if (choice == Choice::Button2) {
+            if (dialog.Show(fmt::format("Remove {}?", f.name), ORBIS_MSG_DIALOG_BUTTON_TYPE_YESNO) !=
+                Choice::Button1) {
+                continue;
+            }
+            std::vector<Friend> changed = friends;
+            changed.erase(changed.begin() + static_cast<std::ptrdiff_t>(index));
+            // The picked one first: a code left in friend.txt would come back into the list.
+            if ((f.code == active && !WriteFile("friend.txt", "")) || !SaveFriends(changed)) {
+                dialog.Show("That could not be saved.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+                return;
+            }
+            friends = changed;
+            if (f.code == active) {
+                active.clear();
+            }
+        } else {
+            return;
+        }
+    }
+    dialog.Show("Your list is empty. Add a friend first.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+}
+
+void FriendMenu(ShadNet::MessageDialog& dialog) {
+    using Choice = ShadNet::MessageDialog::Choice;
+    std::vector<Friend> friends = LoadFriends();
+    std::string active = CleanCode(ReadFile("friend.txt"));
+    while (true) {
+        const auto it = std::find_if(friends.begin(), friends.end(),
+                                     [&](const Friend& f) { return f.code == active; });
+        const std::string text =
+            "Dark Souls III co-op\n\nYour code: " + PrettyCode(s_code) +
+            "\nPlaying with: " + (it == friends.end() ? "nobody yet" : it->name) +
+            (active == s_friend ? "\n\nBoth of you have to add and pick each other."
+                                : "\n\nClose Dark Souls III and start it again to use the change.");
+        const Choice choice = dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS, "Add friend", "Friends");
+        if (choice == Choice::Button1) {
+            AddFriend(dialog, friends, active);
+        } else if (choice == Choice::Button2) {
+            ShowFriends(dialog, friends, active);
+        } else {
+            return;
+        }
+    }
 }
 
 static std::string HashOf(const std::string& data) {

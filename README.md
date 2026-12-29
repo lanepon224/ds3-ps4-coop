@@ -2,7 +2,7 @@
 
 Play Dark Souls III together from start to finish on two jailbroken PS4s. No PC, account or router setup is needed.
 
-**Beta: this version comes from a private one that two people played together, but the version with friend codes has not been played in co-op yet. Back up your save first.** Shared progress changes the save of the player who joins.
+**Beta: two players tested adding friends and joining on the same Wi-Fi. Friend codes have not been tested between two homes yet. Back up your save first.** Shared progress changes the save of the player who joins.
 
 ## You need
 - A PS4 with GoldHEN (used on firmware 13.02 and 13.52)
@@ -38,11 +38,13 @@ Copy `ds3coop.prx` to `/data/GoldHEN/plugins/` with an FTP app (port 2121), then
 </details>
 
 ## Add your friend (once)
-1. Hold **L3 + R3**. Your code is shown there.
-2. Send it to your friend and enter **their** code. They do the same with yours.
+1. Hold **L3 + R3**. Your code is shown there. Send it to your friend.
+2. Choose **Add friend**, type in **their** code and give them a name. They do the same with yours.
 3. Both close the game and start it again.
 
    ![Friend code](images/4-code.jpg)
+
+You can save up to 50 friends and play with one at a time. To switch, open **Friends**, choose **Play together** and start the game again. Your friend has to pick you too.
 
 ## Play
 - **Host Crystal**: open your world, with or without a password.
@@ -54,7 +56,7 @@ Copy `ds3coop.prx` to `/data/GoldHEN/plugins/` with an FTP app (port 2121), then
 The crystals are in the inventory under Tools, about 8 seconds after your character has loaded. Rest at the Firelink bonfire before you join for the first time.
 
 ## Known limits
-- Two players, one friend code at a time.
+- Two players at a time.
 - Bonfire travel takes about a minute behind a black screen.
 - Dead bodies can fall differently on each screen.
 - The guest does not see every cutscene.
