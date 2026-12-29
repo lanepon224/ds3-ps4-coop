@@ -10,7 +10,7 @@ Play Dark Souls III together from start to finish on two jailbroken PS4s. No PC,
 - An internet connection on both PS4s
 
 ## Install (both players)
-You need a Windows PC once. After that you only need the PS4.
+You need a Windows PC once(can do it with phone but i didn’t do it that way). After that you only need the PS4.
 
 1. **PS4:** load GoldHEN. In the GoldHEN settings, turn on **FTP** and **Plugins**.
 2. **PS4:** close Dark Souls III.
