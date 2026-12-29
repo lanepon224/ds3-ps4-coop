@@ -1,0 +1,13 @@
+key/
+shadNet-PS4/build/
+shadNet-PS4/bin/
+shadNet-PS4/src/core/ds3_key.inc
+shadNet-PS4/src/core/ds3_files.S
+shadNet-PS4/src/core/ds3_files.inc
+build-share.log
+release/
+show_defaults.py
+privacy_*.py
+make_diffs.py
+__pycache__/
+shots-raw/

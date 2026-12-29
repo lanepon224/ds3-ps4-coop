@@ -1,0 +1,42 @@
+diff --git a/include/ZeroTierOne.h b/include/ZeroTierOne.h
+index 0454177..d24665e 100644
+--- a/include/ZeroTierOne.h
++++ b/include/ZeroTierOne.h
+@@ -584,6 +584,12 @@ typedef struct {
+ 	 * Length of data in bytes
+ 	 */
+ 	unsigned int length;
++
++	/**
++	 * DS3 co-op change: the event handler sets this for senders it knows. Only they are told our
++	 * addresses, which is what makes a direct connection possible.
++	 */
++	int trusted;
+ } ZT_UserMessage;
+ 
+ /**
+diff --git a/node/IncomingPacket.cpp b/node/IncomingPacket.cpp
+index cf55537..d1cd721 100644
+--- a/node/IncomingPacket.cpp
++++ b/node/IncomingPacket.cpp
+@@ -1478,16 +1478,19 @@ bool IncomingPacket::_doPUSH_DIRECT_PATHS(const RuntimeEnvironment* RR, void* tP
+ bool IncomingPacket::_doUSER_MESSAGE(const RuntimeEnvironment* RR, void* tPtr, const SharedPtr<Peer>& peer)
+ {
+ 	Metrics::pkt_user_message_in++;
++	bool trusted = false; // DS3 co-op change, see ZT_UserMessage
+ 	if (likely(size() >= (ZT_PACKET_IDX_PAYLOAD + 8))) {
+ 		ZT_UserMessage um;
+ 		um.origin = peer->address().toInt();
+ 		um.typeId = at<uint64_t>(ZT_PACKET_IDX_PAYLOAD);
+ 		um.data = reinterpret_cast<const void*>(reinterpret_cast<const uint8_t*>(data()) + ZT_PACKET_IDX_PAYLOAD + 8);
+ 		um.length = size() - (ZT_PACKET_IDX_PAYLOAD + 8);
++		um.trusted = 0;
+ 		RR->node->postEvent(tPtr, ZT_EVENT_USER_MESSAGE, reinterpret_cast<const void*>(&um));
++		trusted = um.trusted != 0;
+ 	}
+ 
+-	peer->received(tPtr, _path, hops(), packetId(), payloadLength(), Packet::VERB_USER_MESSAGE, 0, Packet::VERB_NOP, false, 0, ZT_QOS_NO_FLOW);
++	peer->received(tPtr, _path, hops(), packetId(), payloadLength(), Packet::VERB_USER_MESSAGE, 0, Packet::VERB_NOP, trusted, 0, ZT_QOS_NO_FLOW);
+ 
+ 	return true;
+ }

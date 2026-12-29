@@ -1,0 +1,205 @@
+[
+ {
+  "game": "event/common_func.emevd.dcx",
+  "size": 23868,
+  "original": "5aa9342d4e39ed0323d39d1715157171aab7295b07e51aff2808e5b981d13d1e",
+  "result": "1762afbca03cbcf2e90d0f4a35e57fc03167d117b8f394a0355682fcca3f6ebd",
+  "sha1": "506caa6b34d298f2a47908e3dec0eff6e480f559"
+ },
+ {
+  "game": "event/m30_00_00_00.emevd.dcx",
+  "size": 11597,
+  "original": "c093ae2b01685733b9e8d55b7a8a663907f5d8c9bebf0f42a36445248cc725d1",
+  "result": "946c8c7f43c6b21bf320663ec1de32140f11cf56bfe2d3436de874af7b9fdfca",
+  "sha1": "edbe16d646962958b9a0ae2c2314f46df936a3bc"
+ },
+ {
+  "game": "event/m31_00_00_00.emevd.dcx",
+  "size": 16953,
+  "original": "31aa8f46130f277aa02b4e1623b3140365497b79bab0f01d8633333659f6caa2",
+  "result": "fd9d33148574737b3a3abca0d6229d5883013aa5bbcbc6e0eedf40f59d8e5c2f",
+  "sha1": "fb4b9847ec8bdc9b107a34392d9d35ff308b73f8"
+ },
+ {
+  "game": "event/m32_00_00_00.emevd.dcx",
+  "size": 6731,
+  "original": "c1f622a1fc24af8bae465f7d29333517ecf168325d256056e2fca32366bdcf9f",
+  "result": "34b9bf33fa93256962c531577dcf8bdfcba2fad844296f01bd4e8674449d26d5",
+  "sha1": "0dda3727cc172cd2cd4747f07331486de5669fa1"
+ },
+ {
+  "game": "event/m37_00_00_00.emevd.dcx",
+  "size": 16205,
+  "original": "9f9da8fb06ea75f590a3aa421b2d80de44baae1378b34216bc5a49fc3954f04d",
+  "result": "6f26e5bca2c7b277b1c0123b6c69bf01e4df1901377c82779b888ff35ac1f08a",
+  "sha1": "002e811911ffd3e7701a4c7801afdbec3a4eb2ce"
+ },
+ {
+  "game": "event/m38_00_00_00.emevd.dcx",
+  "size": 15673,
+  "original": "b1cf20e96f6bb7bbcbd63c7ca129ffed52d4ccab0dc628326e6a69b6984ecc41",
+  "result": "ef1c3c2ee974448a5f213186f228c8d419c03ea9525ecbc8f5e838807656ec77",
+  "sha1": "8de93a8036c815ddd3371f9bd8e4afb1487dbe6c"
+ },
+ {
+  "game": "event/m39_00_00_00.emevd.dcx",
+  "size": 9629,
+  "original": "8f4b96a880751b42e630776757e31decdc4f63d32a3e198d903dc503c2de4068",
+  "result": "cd7c5b3553d91eafe81b6dcbe41f9531c55ca2ae3053e704eddab82181585ae8",
+  "sha1": "5b9e06194061f68eea066b284ea139161af8c8f6"
+ },
+ {
+  "game": "event/m40_00_00_00.emevd.dcx",
+  "size": 22310,
+  "original": "0e63b03280d983059c77f108f0fed2d1d5265b02896a1b84e71976b8675eb944",
+  "result": "8708f6ca42a51962597b18cc901d61bc933a863e2a353b736c156e73a7f457f2",
+  "sha1": "58d523af8a5867f8fb1051f524188a346eed5193"
+ },
+ {
+  "game": "event/m41_00_00_00.emevd.dcx",
+  "size": 2491,
+  "original": "4c5d6f28d52c5d7f1068a23c67bbeb18416540d7e60990b49b694aa9764efc82",
+  "result": "aced017090acf3453cc73093677887870f45bfde740fcd44b5edfc0140a5ff9e",
+  "sha1": "ca3b8015bd8cb66e869f3bc9aeb7efc9f12284aa"
+ },
+ {
+  "game": "event/m45_00_00_00.emevd.dcx",
+  "size": 19443,
+  "original": "0985201e6f5bd466eca2ebd21ee9139b3f5abb5295cf5d05f3d1305081c8a5dd",
+  "result": "472cb63f6fe0c5a88589186443f3adfca0f2ef7019ed5ccafad767d8a8a54f16",
+  "sha1": "611cd305fc5bedf84ad50d71c61f625391dba395"
+ },
+ {
+  "game": "event/m51_01_00_00.emevd.dcx",
+  "size": 3773,
+  "original": "8d21e8a85cd23f3252320a801b167ce32b53e5ac956790516c23b8386a8baf03",
+  "result": "5be8019c85cd3d2bc712e88681359e0df84f35894c9506e545746cb49cb86a81",
+  "sha1": "ee02b99f67fb7992e7f2c535f0c162e026b161d1"
+ },
+ {
+  "game": "script/talk/m30_00_00_00.talkesdbnd.dcx",
+  "size": 24915,
+  "original": "3f666488a1d08848e5e2af15bca1ae437d329caa98a9a64c696ae1d065734396",
+  "result": "ef2ac2dc242bfdcfbf5fa3074d88b7248d45eb2eb5d8ef38c71faf80bf4e92e7",
+  "sha1": "7a059711618d4c1003c71db58048deb33904bd89"
+ },
+ {
+  "game": "script/talk/m30_01_00_00.talkesdbnd.dcx",
+  "size": 7440,
+  "original": "3b5fa5aed5da85b1fb0d76fd392ad9d66a0580e83445c9500374e2b2aefda2d9",
+  "result": "6067af7be1ed4c805b1d15ceac6a3ad989a5327e49fbbad7748177b7bc8ccd9f",
+  "sha1": "564b327137b645ce23729e02098e9502963fd7cf"
+ },
+ {
+  "game": "script/talk/m31_00_00_00.talkesdbnd.dcx",
+  "size": 41065,
+  "original": "49d18aa2cfcc20b3fe674e7ca1b17f7f8cdfdce954cdf123ff96f260ae76acc5",
+  "result": "a69b4016827adb117d22fba91756d345e9bd2e053b0e877266db4f80405d7994",
+  "sha1": "72071d78dee5996ba5f5a38cee6c5c61e82e594d"
+ },
+ {
+  "game": "script/talk/m32_00_00_00.talkesdbnd.dcx",
+  "size": 3918,
+  "original": "a8b4988c93178d3906cb7f43b7a848430124b26c164325e5744ed0225c5b9b05",
+  "result": "cda03a3771b0a503759075ff99d41f6a570e4131f30a16e25c1eb2690a548bfd",
+  "sha1": "ba532249f8a99bc14843bea8a4a25c1a3748212b"
+ },
+ {
+  "game": "script/talk/m33_00_00_00.talkesdbnd.dcx",
+  "size": 27896,
+  "original": "815daa320224e3b8361a13f08530d2fafa3d239c4915f1089e209b1c8a667a62",
+  "result": "aabba5f089e58f673c50a524a898eb877d19f83157cded0dec83cbf83a1e4bab",
+  "sha1": "e58f5215bfbf3387a9818b1bf40588c8f27aa6ef"
+ },
+ {
+  "game": "script/talk/m34_00_00_00.talkesdbnd.dcx",
+  "size": 3924,
+  "original": "41e7a251452f292e5da7acffae0414d238c686ebc0d93e26f4576a646f5b5dba",
+  "result": "448b65bc977b2ed041df6dd43066be238a628d4621375fb350de87061210458e",
+  "sha1": "0c89c42571d7f2ed50ed8c1f87c7831938f5bd8a"
+ },
+ {
+  "game": "script/talk/m34_01_00_00.talkesdbnd.dcx",
+  "size": 5278,
+  "original": "6c8d25ae3ffe8e12cd78623dae526a81bc525cbd30fb05db17451ca2c0bc54a7",
+  "result": "d34e21308529c4754f7d1a16be489af850269f32c01ff69f6d9c998eebd86fee",
+  "sha1": "14fd0dd24ad4a5ff278c7586c88d20e3ac6cef18"
+ },
+ {
+  "game": "script/talk/m35_00_00_00.talkesdbnd.dcx",
+  "size": 43219,
+  "original": "c5e86cd27767959b01c419b4dc8434c3b5c0509fd17b933b4b766ea9526666c8",
+  "result": "bd7237846baf40e75d3de8eb82b15e219312088e08ea494c44979e3738a7d0d7",
+  "sha1": "cdc96c8762469c63353065912fb14b81ec11cffe"
+ },
+ {
+  "game": "script/talk/m36_00_00_00.talkesdbnd.dcx",
+  "size": 3920,
+  "original": "92bb6807e105602d61ae8bcdf2a610fa6bdd2950e051afd52644457a5e6758a4",
+  "result": "5d62becfc58096ef57a881e5017259f4838dada40a2f67c09b9459379242cff0",
+  "sha1": "2e84e30cc9071cb3919044d885bf9a50f61cdae6"
+ },
+ {
+  "game": "script/talk/m37_00_00_00.talkesdbnd.dcx",
+  "size": 43875,
+  "original": "d33728b192926a02cbec04cbf47fabeda1a674e2d6021ff201e9208d8f4e3d53",
+  "result": "fa7f440a247f79868bace8da45ca6fe7fa03f113dc0d13a27992ab7148fa7497",
+  "sha1": "0565df3a8ccabab9569516da9f27d94f5c51703a"
+ },
+ {
+  "game": "script/talk/m38_00_00_00.talkesdbnd.dcx",
+  "size": 11522,
+  "original": "4cce3ef88b6ee0f61ab20f2091407c5590422baa709282be13340e017b3daa86",
+  "result": "14ca21ea09b943fde65154e81ed685fedd6cf7de14f624cc7f68f67613a5ee34",
+  "sha1": "4a22e1eebd2b2565f423f82bb5be28c852cf6c69"
+ },
+ {
+  "game": "script/talk/m39_00_00_00.talkesdbnd.dcx",
+  "size": 14333,
+  "original": "98f88dcd4b24ec6421f42f34a04c19e173c5a6a08de109619d33833f0952a213",
+  "result": "4307669bad03a9d249dd8cdb665fb60c5bc0e3f530e23c5993402bbc29c9e8d8",
+  "sha1": "86119e3a32ea697f9768f588a455e87d928b4f16"
+ },
+ {
+  "game": "script/talk/m40_00_00_00.talkesdbnd.dcx",
+  "size": 179741,
+  "original": "0a5f90b3cdf2536ef9ca01133607d6b6d72a4cd8e56385f96d5b8015fb0537ce",
+  "result": "99efd0814a9575e9e3ca3e3d091ba7d096d5897ba8212b08dab4621609581fcf",
+  "sha1": "d28c86366ff1a8451709c5ebfce47843b44c8498"
+ },
+ {
+  "game": "script/talk/m41_00_00_00.talkesdbnd.dcx",
+  "size": 7332,
+  "original": "5060e9f8e8640cd906479645558e96877d31e068a11ffbc3a7c6d86a3749c1dd",
+  "result": "ab6acdbc7d09afc74d95044af54819f4bfca931fce63192b30aafc62435e42d7",
+  "sha1": "4118d6b1fc7401aa017610aa06bf1ea4a942ad9a"
+ },
+ {
+  "game": "script/talk/m45_00_00_00.talkesdbnd.dcx",
+  "size": 35733,
+  "original": "e05e901f98ab41d3666efe51c624447d07382f3c66b89028bab74513252570f3",
+  "result": "86db454b595ecbeceed32953cd770743c090ff2669d7ff7031cd8b04d269c0a5",
+  "sha1": "492883cf1d988df85864d49524135c6b0ca7bbdc"
+ },
+ {
+  "game": "script/talk/m50_00_00_00.talkesdbnd.dcx",
+  "size": 27811,
+  "original": "2c787abacd689ab0c839e8a62366aa638d4d59790a2fbf1c61ad8c81e4e396f0",
+  "result": "ed3dfd42733aa20bb151f19e18e6431405b61e2a7c2d3a6eee38a9a74cc6efb7",
+  "sha1": "423dcab8bced7d88db5ed58fd1135596f3f7e8f2"
+ },
+ {
+  "game": "script/talk/m51_00_00_00.talkesdbnd.dcx",
+  "size": 47472,
+  "original": "52c1680fca2c17010709b09e826592d2e3f0f8c11d0797ad6b787bc4a8c59d35",
+  "result": "9720e60fd94af6faa71d97c41f3f2b676bb917be78ec6ee921febb975018b6d5",
+  "sha1": "fbf28ea8feeaa132166f40e48aafbcc0b68fee65"
+ },
+ {
+  "game": "script/talk/m51_01_00_00.talkesdbnd.dcx",
+  "size": 7730,
+  "original": "08480c913a57dc9b7c75148d0b75305f22c571a6f565fde75399257d886e1575",
+  "result": "c911e6b72a2a4a40ffaa7f751192cffc6bd9f30d958c7e92a66e8fded8d73e22",
+  "sha1": "2c636c4a812e7fb3aa36b570734b813dd3523c79"
+ }
+]
