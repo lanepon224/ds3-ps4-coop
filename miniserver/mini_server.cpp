@@ -598,18 +598,22 @@ static string Rewrite(const string& in, F&& change) { // our own messages: numbe
 }
 
 string Server::LocalMember(const string& member) const {
-    const auto it = udp.find(Reader(member).Bytes(1));
-    if (it == udp.end()) {
+    const string name = Reader(member).Bytes(1);
+    const auto it = udp.find(name);
+    const auto lane = config.tunnel_ports.find(name); // their own server may not be linked yet
+    if (it == udp.end() && lane == config.tunnel_ports.end()) {
         return member;
     }
+    const std::pair<string, uint16_t> address =
+        it != udp.end() ? it->second : std::pair{config.tunnel_address, lane->second};
     Reader r(member);
-    r.ints[11] = it->second.second;
+    r.ints[11] = address.second;
     Writer out;
     for (const auto& [field, value] : r.ints) {
         out.Always(field, value);
     }
     for (const auto& [field, value] : r.blobs) {
-        out.Message(field, field == 10 ? it->second.first : value);
+        out.Message(field, field == 10 ? address.first : value);
     }
     return out.out;
 }
@@ -672,8 +676,9 @@ void Server::OnFrame(Link& link, uint8_t type, string_view body) {
             c->address = link.address;
             c->title = player.Bytes(2);
             c->context = static_cast<uint32_t>(player.Int(3));
-            if (link.Tunneled() && config.tunnel_port != 0) {
-                udp[NameOf(account)] = {config.tunnel_address, config.tunnel_port};
+            if (const auto lane = config.tunnel_ports.find(NameOf(account));
+                link.Tunneled() && lane != config.tunnel_ports.end()) {
+                udp[NameOf(account)] = {config.tunnel_address, lane->second};
             } else if (player.Int(5) != 0) {
                 udp[NameOf(account)] = {player.Bytes(4), static_cast<uint16_t>(player.Int(5))};
             }
@@ -698,7 +703,7 @@ void Server::OnFrame(Link& link, uint8_t type, string_view body) {
     case TO_PLAYER:
         if (const int account = exact(r.Bytes(1)); account != 0) {
             if (Connection* c = Online(account); c != nullptr && c->link == nullptr) {
-                Send(*c, link.Tunneled() && config.tunnel_port != 0 ? LocalPacket(r.Bytes(2)) : r.Bytes(2));
+                Send(*c, link.Tunneled() && !config.tunnel_ports.empty() ? LocalPacket(r.Bytes(2)) : r.Bytes(2));
             }
         }
         break;

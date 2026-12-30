@@ -24,7 +24,8 @@ namespace Ds3Share {
 static const std::string FOLDER = "/data/ds3coop/";
 static constexpr size_t CODE_SIZE = 10;
 static std::string s_code;   // ours, public
-static std::string s_friend; // theirs, empty until typed in
+static constexpr size_t MOST_PICKED = 3; // DS3: a host and three friends
+static std::vector<std::string> s_picked; // the friends this start of the game uses
 
 static std::string ReadFile(const std::string& name) {
     std::ifstream in{FOLDER + name, std::ios::binary};
@@ -59,6 +60,27 @@ static std::string PrettyCode(const std::string& code) {
                : "none yet";
 }
 
+// friend.txt: the codes of the friends we play with, one per line.
+static std::vector<std::string> LoadPicked() {
+    std::vector<std::string> picked;
+    std::istringstream lines{ReadFile("friend.txt")};
+    for (std::string line; std::getline(lines, line) && picked.size() < MOST_PICKED;) {
+        const std::string code = CleanCode(line);
+        if (!code.empty() && code != s_code && std::find(picked.begin(), picked.end(), code) == picked.end()) {
+            picked.push_back(code);
+        }
+    }
+    return picked;
+}
+
+static bool SavePicked(const std::vector<std::string>& picked) {
+    std::string text;
+    for (const std::string& code : picked) {
+        text += code + "\n";
+    }
+    return WriteFile("friend.txt", text);
+}
+
 static std::string OwnIdentity() {
     static constexpr char NAME[] = "wan_identity.txt";
     ZeroTier::Identity identity;
@@ -73,20 +95,36 @@ static std::string OwnIdentity() {
     return fmt::format("{:010x}", identity.address().toInt());
 }
 
-// The other console has the same two accounts in the same order; the smaller code comes first.
+// Every console of a group has the same accounts in the same order: sorted by code.
 static std::string PlayerName(const std::string& code) {
     return "DS3-" + code;
 }
 
 static void WriteSettings() {
-    const std::string other = s_friend.empty() ? std::string(CODE_SIZE, '0') : s_friend;
-    const std::string first = std::min(s_code, other), second = std::max(s_code, other);
-    const std::string secret = MiniServer::Sha1("ds3coop accounts" + first + second);
+    std::vector<std::string> group = s_picked;
+    if (group.empty()) {
+        group.push_back(std::string(CODE_SIZE, '0'));
+    }
+    group.push_back(s_code);
+    std::sort(group.begin(), group.end());
+    std::string all, accounts, peers;
+    for (const std::string& code : group) {
+        all += code;
+    }
+    for (const std::string& code : s_picked) {
+        peers += (peers.empty() ? "" : ",") + code;
+    }
+    const std::string secret = MiniServer::Sha1("ds3coop accounts" + all);
     std::string password;
     for (const char c : secret) {
         password += fmt::format("{:02x}", static_cast<unsigned char>(c));
     }
-    WriteFile("server_accounts.txt", PlayerName(first) + " " + password + "\n" + PlayerName(second) + " " + password + "\n");
+    nlohmann::json players = nlohmann::json::array();
+    for (const std::string& code : group) {
+        accounts += PlayerName(code) + " " + password + "\n";
+        players.push_back(PlayerName(code));
+    }
+    WriteFile("server_accounts.txt", accounts);
     WriteFile("server.key", PRIVATE_KEY);
 
     int player = ORBIS_USER_SERVICE_USER_ID_INVALID;
@@ -111,8 +149,8 @@ static void WriteSettings() {
                            {"run_servers", true},
                            {"login_port", 31342},
                            {"link_secret", password},
-                           {"players", {PlayerName(first), PlayerName(second)}},
-                           {"wan_peer", s_friend},
+                           {"players", players},
+                           {"wan_peer", peers},
                            {"wan_mode", "any"},
                            {"crystal_stage", 2},
                            {"catch_up", 1.0},
@@ -136,19 +174,16 @@ void Prepare() {
         LOG_NOTIFICATION(shadNet, "DS3 co-op cannot write to /data/ds3coop");
         return;
     }
-    s_friend = CleanCode(ReadFile("friend.txt"));
-    if (s_friend == s_code) {
-        s_friend.clear();
-    }
+    s_picked = LoadPicked();
     WriteSettings();
-    if (s_friend.empty()) {
+    if (s_picked.empty()) {
         LOG_NOTIFICATION(shadNet, "DS3 co-op: your code is {}. Hold L3 + R3 to add your friend", PrettyCode(s_code));
     } else {
         LOG_NOTIFICATION(shadNet, "DS3 co-op is on. Hold L3 + R3 for your code");
     }
 }
 
-// friends.txt: one "code name" per line. friend.txt: the code of the one we play with.
+// friends.txt: one "code name" per line.
 struct Friend {
     std::string code, name;
 };
@@ -166,7 +201,9 @@ static std::vector<Friend> LoadFriends() {
         const size_t space = line.find(' ');
         add(CleanCode(line.substr(0, space)), space == std::string::npos ? "" : line.substr(space + 1));
     }
-    add(CleanCode(ReadFile("friend.txt")), ""); // saved by the first version, which had no list
+    for (const std::string& code : LoadPicked()) { // the first version had no list
+        add(code, "");
+    }
     return friends;
 }
 
@@ -178,7 +215,7 @@ static bool SaveFriends(const std::vector<Friend>& friends) {
     return WriteFile("friends.txt", text);
 }
 
-static void AddFriend(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::string& active) {
+static void AddFriend(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::vector<std::string>& picked) {
     static constexpr size_t MOST = 50;
     const auto say = [&](const char* text) { dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_OK); };
     if (friends.size() >= MOST) {
@@ -204,44 +241,55 @@ static void AddFriend(ShadNet::MessageDialog& dialog, std::vector<Friend>& frien
     std::erase_if(clean, [](char c) { return static_cast<unsigned char>(c) < 0x20; });
     std::vector<Friend> changed = friends;
     changed.push_back({code, clean.empty() ? PrettyCode(code) : clean});
-    if (!SaveFriends(changed) || (active.empty() && !WriteFile("friend.txt", code))) {
+    std::vector<std::string> group = picked;
+    const bool room = group.size() < MOST_PICKED;
+    if (room) {
+        group.push_back(code);
+    }
+    if (!SaveFriends(changed) || !SavePicked(group)) {
         say("Your friend could not be saved.");
         return;
     }
     friends = changed;
-    if (active.empty()) {
-        active = code;
-    }
-    say(active == code ? "Saved. Close Dark Souls III and start it again."
-                       : "Saved. Pick this friend in the list to play together.");
+    picked = group;
+    say(room ? "Saved and picked. Close Dark Souls III and start it again.\n\nEverybody in the group has to pick everybody."
+             : "Saved, but not picked: you play with 3 friends already.");
 }
 
-static void ShowFriends(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::string& active) {
+static void ShowFriends(ShadNet::MessageDialog& dialog, std::vector<Friend>& friends, std::vector<std::string>& picked) {
     using Choice = ShadNet::MessageDialog::Choice;
     using Libraries::Pad::Button;
     size_t index = 0;
     while (!friends.empty()) {
         index = std::min(index, friends.size() - 1);
         const Friend f = friends[index];
+        const auto at = std::find(picked.begin(), picked.end(), f.code);
+        const bool is_picked = at != picked.end();
         const std::string text = fmt::format(
             "{}\n{}\n\n{}\n\n({}/{})\nPress L1 or R1 to see the next friend", f.name, PrettyCode(f.code),
-            f.code == active ? "You play with this friend" : "Not picked", index + 1, friends.size());
-        const Choice choice = dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS, "Play together",
-                                          "Remove", Button::L1 | Button::R1);
+            is_picked ? "Picked: you play together" : "Not picked", index + 1, friends.size());
+        const Choice choice = dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS,
+                                          is_picked ? "Do not pick" : "Pick", "Remove", Button::L1 | Button::R1);
         if (choice == Choice::L1) {
             index = (index + friends.size() - 1) % friends.size();
         } else if (choice == Choice::R1) {
             index = (index + 1) % friends.size();
         } else if (choice == Choice::Button1) {
-            if (f.code != active && WriteFile("friend.txt", f.code)) {
-                active = f.code;
+            std::vector<std::string> group = picked;
+            if (is_picked) {
+                std::erase(group, f.code);
+            } else if (group.size() >= MOST_PICKED) {
+                dialog.Show("You can play with 3 friends at once. Take somebody else out first.",
+                            ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+                continue;
+            } else {
+                group.push_back(f.code);
             }
-            dialog.Show(active != f.code   ? "That could not be saved."
-                        : active == s_friend ? "You are set up to play with this friend."
-                                             : "Saved. Close Dark Souls III and start it again.\n\n"
-                                               "Your friend has to pick you too.",
-                        ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
-            return;
+            if (SavePicked(group)) {
+                picked = group;
+            } else {
+                dialog.Show("That could not be saved.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
+            }
         } else if (choice == Choice::Button2) {
             if (dialog.Show(fmt::format("Remove {}?", f.name), ORBIS_MSG_DIALOG_BUTTON_TYPE_YESNO) !=
                 Choice::Button1) {
@@ -250,14 +298,14 @@ static void ShowFriends(ShadNet::MessageDialog& dialog, std::vector<Friend>& fri
             std::vector<Friend> changed = friends;
             changed.erase(changed.begin() + static_cast<std::ptrdiff_t>(index));
             // The picked one first: a code left in friend.txt would come back into the list.
-            if ((f.code == active && !WriteFile("friend.txt", "")) || !SaveFriends(changed)) {
+            std::vector<std::string> group = picked;
+            std::erase(group, f.code);
+            if (!SavePicked(group) || !SaveFriends(changed)) {
                 dialog.Show("That could not be saved.", ORBIS_MSG_DIALOG_BUTTON_TYPE_OK);
                 return;
             }
             friends = changed;
-            if (f.code == active) {
-                active.clear();
-            }
+            picked = group;
         } else {
             return;
         }
@@ -268,20 +316,25 @@ static void ShowFriends(ShadNet::MessageDialog& dialog, std::vector<Friend>& fri
 void FriendMenu(ShadNet::MessageDialog& dialog) {
     using Choice = ShadNet::MessageDialog::Choice;
     std::vector<Friend> friends = LoadFriends();
-    std::string active = CleanCode(ReadFile("friend.txt"));
+    std::vector<std::string> picked = LoadPicked();
     while (true) {
-        const auto it = std::find_if(friends.begin(), friends.end(),
-                                     [&](const Friend& f) { return f.code == active; });
+        std::string names;
+        for (const Friend& f : friends) {
+            if (std::find(picked.begin(), picked.end(), f.code) != picked.end()) {
+                names += (names.empty() ? "" : ", ") + f.name;
+            }
+        }
         const std::string text =
             "Dark Souls III co-op\n\nYour code: " + PrettyCode(s_code) +
-            "\nPlaying with: " + (it == friends.end() ? "nobody yet" : it->name) +
-            (active == s_friend ? "\n\nBoth of you have to add and pick each other."
+            "\nPlaying with: " + (names.empty() ? "nobody yet" : names) +
+            (std::is_permutation(picked.begin(), picked.end(), s_picked.begin(), s_picked.end())
+                 ? "\n\nEverybody in the group has to add and pick everybody."
                                 : "\n\nClose Dark Souls III and start it again to use the change.");
         const Choice choice = dialog.Show(text, ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS, "Add friend", "Friends");
         if (choice == Choice::Button1) {
-            AddFriend(dialog, friends, active);
+            AddFriend(dialog, friends, picked);
         } else if (choice == Choice::Button2) {
-            ShowFriends(dialog, friends, active);
+            ShowFriends(dialog, friends, picked);
         } else {
             return;
         }

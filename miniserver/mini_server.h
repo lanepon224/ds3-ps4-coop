@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -18,7 +19,7 @@ struct Config {
     uint16_t tcp_port = 31313, udp_port = 31314, web_port = 31315, link_port = 31316;
     std::vector<std::string> peers; // linked servers, "ip" or "ip:port"; may include our own address
     std::string tunnel_address; // this console, where the internet tunnel takes game traffic
-    uint16_t tunnel_port = 0;   // 0: no tunnel
+    std::map<std::string, uint16_t> tunnel_ports; // player -> port there; empty: no tunnel
     std::string link_secret;        // the same on all of them
     std::function<void(const std::string&)> log;
 };

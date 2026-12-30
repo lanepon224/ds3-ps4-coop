@@ -1,8 +1,8 @@
 # Dark Souls III co-op for PS4 (beta)
 
-Play Dark Souls III together from start to finish on two jailbroken PS4s. No PC, account or router setup is needed.
+Play Dark Souls III together from start to finish on up to four jailbroken PS4s. No PC, account or router setup is needed.
 
-**Beta: two players tested adding friends and joining on the same Wi-Fi. Friend codes have not been tested between two homes yet. Back up your save first.** Shared progress changes the save of the player who joins.
+**Beta: two players tested an earlier version on the same Wi-Fi. Playing with 3 or 4 players is new and has not been tested on real PS4s. Back up your save first.** Shared progress changes the save of the player who joins.
 
 ## You need
 - A PS4 with GoldHEN (used on firmware 13.02 and 13.52)
@@ -18,7 +18,7 @@ You need a Windows PC once. After that you only need the PS4.
    ![FTP](images/1-ftp.jpg)
    ![Plugins](images/2-plugins.jpg)
 
-3. **PC:** download [ds3coop-beta.zip](../../releases/latest), right-click it and choose **Extract All**.
+3. **PC:** download [ds3coop-beta.zip](../../releases) (the newest one is for up to 4 players; the one marked "Latest" is the tested one for 2), right-click it and choose **Extract All**.
 4. **PC:** open the new folder and double-click **Install.bat**. The PC must be on the same Wi-Fi as the PS4.
 5. Wait until it says **DONE!**, then start Dark Souls III. The first start takes a little longer.
 
@@ -44,7 +44,7 @@ Copy `ds3coop.prx` to `/data/GoldHEN/plugins/` with an FTP app (port 2121), then
 
    ![Friend code](images/4-code.jpg)
 
-You can save up to 50 friends and play with one at a time. To switch, open **Friends**, choose **Play together** and start the game again. Your friend has to pick you too.
+**3 or 4 players:** you can save 50 friends and pick up to 3 of them. Everybody has to add and pick **everybody** in the group, and all need the same version of the mod. In **Friends** you choose who is picked. Start the game again after a change.
 
 ## Play
 - **Host Crystal**: open your world, with or without a password.
@@ -56,7 +56,7 @@ You can save up to 50 friends and play with one at a time. To switch, open **Fri
 The crystals are in the inventory under Tools, about 8 seconds after your character has loaded. Rest at the Firelink bonfire before you join for the first time.
 
 ## Known limits
-- Two players at a time.
+- Up to 4 players. More than 2 is untested. If the group is not the same on every PS4, nobody finds each other.
 - Bonfire travel takes about a minute behind a black screen.
 - Dead bodies can fall differently on each screen.
 - The guest does not see every cutscene.

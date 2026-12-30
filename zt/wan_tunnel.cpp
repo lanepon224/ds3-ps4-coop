@@ -32,15 +32,20 @@ struct Stream {
     string to_socket;
 };
 
-class TunnelImpl final : public Tunnel {
+// The way to one friend.
+class Lane {
 public:
-    explicit TunnelImpl(const TunnelConfig& c) : config(c), game_port(c.game_port) {}
-    ~TunnelImpl() override {
+    Lane(const TunnelConfig& c, size_t number)
+        : config(Shift(c, number)), peer(c.link.peers[number]), game_port(c.game_port) {}
+    void Stop() {
         stop = true;
         if (running) {
             pthread_join(thread, nullptr);
+            running = false;
         }
-        link.reset();
+    }
+    ~Lane() { // the link has ended before, it uses the relay socket
+        Stop();
         for (Stream& s : streams) {
             Reset(s);
             if (s.listener != NO_SOCKET) {
@@ -51,30 +56,28 @@ public:
             CloseSocket(relay);
         }
     }
-    bool Begin() {
-        if (config.link.peers.size() != 1 || inet_pton(AF_INET, config.address.c_str(), &own) != 1) {
+    bool OpenRelay() {
+        if (inet_pton(AF_INET, config.address.c_str(), &own) != 1) {
             return false;
         }
         relay = OpenPort(SOCK_DGRAM, config.relay_port);
         if (relay == NO_SOCKET) {
             Log("relay port not available");
-            return false;
         }
-        Config c = config.link;
-        c.received = [this](uint64_t, uint8_t channel, std::string_view data) {
-            if (channel == GAME) { // straight to the game, no waiting
-                ToGame(data);
-            } else if (channel == STREAM) {
-                std::scoped_lock lock(mutex);
-                if (arrived.size() < 2000) {
-                    arrived.emplace_back(data);
-                }
+        return relay != NO_SOCKET;
+    }
+    void Receive(uint8_t channel, std::string_view data) {
+        if (channel == GAME) { // straight to the game, no waiting
+            ToGame(data);
+        } else if (channel == STREAM) {
+            std::scoped_lock lock(mutex);
+            if (arrived.size() < 2000) {
+                arrived.emplace_back(data);
             }
-        };
-        link = Link::Start(c);
-        if (!link) {
-            return false;
         }
+    }
+    bool Begin(Link* shared) {
+        link = shared;
         for (int i = 0; i < 2 && Dials(); i++) {
             streams[i].listener = OpenPort(SOCK_STREAM, config.stream_ports[i]);
             if (streams[i].listener == NO_SOCKET) {
@@ -87,21 +90,35 @@ public:
         pthread_attr_setstacksize(&attributes, 1024 * 1024);
         running = pthread_create(&thread, &attributes,
                                  [](void* self) -> void* {
-                                     static_cast<TunnelImpl*>(self)->Run();
+                                     static_cast<Lane*>(self)->Run();
                                      return nullptr;
                                  }, this) == 0;
         pthread_attr_destroy(&attributes);
         return running;
     }
-    bool Dials() const override {
-        return link->Id() < config.link.peers[0];
+    bool Dials() const {
+        return link->Id() < peer;
+    }
+    const TunnelConfig& Ports() const {
+        return config;
+    }
+    uint64_t Peer() const {
+        return peer;
     }
 
 private:
+    static TunnelConfig Shift(TunnelConfig c, size_t number) {
+        const auto by = static_cast<uint16_t>(3 * number);
+        c.relay_port += by;
+        c.stream_ports[0] += by;
+        c.stream_ports[1] += by;
+        return c;
+    }
     const TunnelConfig config;
+    const uint64_t peer;
     in_addr own{};
     std::atomic<uint16_t> game_port;
-    std::unique_ptr<Link> link;
+    Link* link = nullptr;
     Socket relay = NO_SOCKET;
     Stream streams[2];
     std::mutex mutex; // guards arrived
@@ -117,7 +134,7 @@ private:
 
     void Log(const string& text) const {
         if (config.link.log) {
-            config.link.log("tunnel: " + text);
+            config.link.log("tunnel " + std::to_string(config.relay_port) + ": " + text);
         }
     }
     void ToGame(std::string_view data) {
@@ -138,7 +155,7 @@ private:
         Put<uint32_t>(out, number);
         Put<uint32_t>(out, s.expected); // everything below this has arrived
         out += data;
-        link->Send(config.link.peers[0], STREAM, out);
+        link->Send(peer, STREAM, out);
         s.ack_due = false;
     }
     void Reset(Stream& s) {
@@ -321,7 +338,7 @@ private:
                     }
                     if (from.sin_addr.s_addr == own.s_addr) { // only our own game
                         game_port = ntohs(from.sin_port);
-                        link->Send(config.link.peers[0], GAME, {buffer.data(), static_cast<size_t>(got)});
+                        link->Send(peer, GAME, {buffer.data(), static_cast<size_t>(got)});
                         game_out++;
                     }
                 }
@@ -362,7 +379,7 @@ private:
             }
             if (const uint64_t now = NowMs(false); now >= next_report) {
                 next_report = now + 60000;
-                const Path path = link->GetPath(config.link.peers[0]);
+                const Path path = link->GetPath(peer);
                 Log(string(link->Online() ? "online" : "offline") + (path.direct ? ", direct" : ", relayed") +
                     ", latency " + std::to_string(path.latency_ms) + ", game out " + std::to_string(game_out) +
                     " in " + std::to_string(game_in));
@@ -370,10 +387,52 @@ private:
         }
     }
 };
+
+class TunnelImpl final : public Tunnel {
+public:
+    ~TunnelImpl() override {
+        for (const auto& lane : lanes) {
+            lane->Stop();
+        }
+        link.reset();
+    }
+    bool Begin(const TunnelConfig& config) {
+        for (size_t i = 0; i < config.link.peers.size(); i++) {
+            lanes.push_back(std::make_unique<Lane>(config, i));
+            if (!lanes.back()->OpenRelay()) {
+                return false;
+            }
+        }
+        Config c = config.link;
+        c.received = [this](uint64_t from, uint8_t channel, std::string_view data) {
+            for (const auto& lane : lanes) {
+                if (lane->Peer() == from) {
+                    lane->Receive(channel, data);
+                }
+            }
+        };
+        link = lanes.empty() ? nullptr : Link::Start(c);
+        return link != nullptr &&
+               std::all_of(lanes.begin(), lanes.end(), [&](const auto& lane) { return lane->Begin(link.get()); });
+    }
+    bool Dials(size_t lane) const override {
+        return lanes[lane]->Dials();
+    }
+    uint16_t RelayPort(size_t lane) const override {
+        return lanes[lane]->Ports().relay_port;
+    }
+    uint16_t StreamPort(size_t lane, int stream) const override {
+        return lanes[lane]->Ports().stream_ports[stream];
+    }
+
+private:
+    std::vector<std::unique_ptr<Lane>> lanes;
+    std::unique_ptr<Link> link;
+};
 } // namespace
 
 std::unique_ptr<Tunnel> Tunnel::Start(const TunnelConfig& config) {
-    auto tunnel = std::make_unique<TunnelImpl>(config);
-    return tunnel->Begin() ? std::move(tunnel) : nullptr;
+    auto tunnel = std::make_unique<TunnelImpl>();
+    return tunnel->Begin(config) ? std::move(tunnel) : nullptr;
 }
 } // namespace WanLink

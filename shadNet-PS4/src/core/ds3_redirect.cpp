@@ -1679,6 +1679,49 @@ static void UpdateInvitedStyle() {
 // Ember's +30% HP (effect 490) is given back as 499, the game's own version for guests.
 static bool s_full_strength = false;
 
+// DS3 lets a host summon two friends, or three with the Dried Finger (goods 385 gives effect 28).
+// With three friends picked the host gets that effect by itself.
+static void RoomForThree(u8* player, const u8* effects) {
+    static constexpr s32 DRIED_FINGER = 28;
+    static constexpr u64 ADD_OFFSET = 0x101b320, AGAIN = 10000000;
+    static constexpr u8 CODE[] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56,
+                                  0x41, 0x55, 0x41, 0x54, 0x53, 0x48, 0x83, 0xec};
+    static u64 next = 0;
+    static u32 tries = 0;
+    const u64 now = sceKernelGetProcessTime();
+    bool open;
+    {
+        std::scoped_lock lk{s_world_mutex};
+        open = s_world != World::Closed;
+    }
+    if (!open || s_players.size() < 4 || now < next || tries >= 20) {
+        return;
+    }
+    next = now + AGAIN;
+    const u8* node = *reinterpret_cast<u8* const*>(effects + 0x8);
+    for (u32 i = 0; i < 200 && node != nullptr; i++) {
+        if (*reinterpret_cast<const s32*>(node + 0x60) == DRIED_FINGER) {
+            tries = 0;
+            return;
+        }
+        node = *reinterpret_cast<u8* const*>(node + 0x78);
+    }
+    const u64 add = s_game_base + ADD_OFFSET;
+    if (std::memcmp(reinterpret_cast<void*>(add), CODE, sizeof(CODE)) != 0) {
+        return;
+    }
+    tries++;
+    alignas(16) u8 rates[0x20]{}; // same arguments as for the Ember bonus below
+    std::memcpy(rates, reinterpret_cast<const void*>(s_game_base + 0x4040a90), 16);
+    static constexpr float ONES[] = {1.0f, 1.0f, 1.0f};
+    std::memcpy(rates + 16, ONES, sizeof(ONES));
+    const __m128 where = _mm_loadu_ps(reinterpret_cast<const float*>(s_game_base + 0x4040aa0));
+    const float time = *reinterpret_cast<const float*>(s_game_base + 0x408c5cc);
+    using AddEffect = void (*)(u8*, s32, const u8*, u8*, s32, s32, __m128, __m128, float, u64, u64, u64);
+    reinterpret_cast<AddEffect>(add)(player, DRIED_FINGER, rates, player, 0, 0, where, where, time, 0, 0, 0);
+    LOG_INFO(shadNet, "DS3 co-op: room for a third friend, Dried Finger effect added");
+}
+
 static void KeepStrength() {
     static constexpr u64 ADD_EFFECT_OFFSET = 0x101b320;
     static constexpr u64 SESSION_MAN_OFFSET = 0x4aeb3c8;
@@ -1731,6 +1774,7 @@ static void KeepStrength() {
         }
     }
     if (!guest) {
+        RoomForThree(player, effects);
         embered = ember;
         missing_since = 0;
         return;
@@ -4619,6 +4663,23 @@ static void UpdateLeave() {
         std::scoped_lock lk{s_world_mutex};
         s_world = World::Closed;
     }
+    // Made once: every guest gets the same part of the list.
+    ProgressPacket door_part{DOOR_MAGIC, 0, {}}, progress_part{PROGRESS_MAGIC, 0, {}};
+    if (s_shared_progress && report && !guest && InSession()) {
+        const auto fill = [](ProgressPacket& part, const std::vector<s32>& flags, size_t& at) {
+            for (at = at < flags.size() ? at : 0;
+                 at < flags.size() && part.count < static_cast<s32>(std::size(part.flags)); at++) {
+                part.flags[part.count++] = flags[at];
+            }
+        };
+        static std::vector<s32> doors;
+        static size_t door_at = 0, progress_at = 0;
+        if (door_at >= doors.size()) {
+            doors = OpenDoors();
+        }
+        fill(door_part, doors, door_at);
+        fill(progress_part, s_progress, progress_at);
+    }
     u8* const end = *reinterpret_cast<u8* const*>(net + 0x100);
     for (u8* peer = *reinterpret_cast<u8* const*>(net + 0xf8); peer != end; peer += PEER_SIZE) {
         if (reinterpret_cast<bool (*)(u8*)>(s_game_base + 0x1534c0)(peer)) {
@@ -4630,31 +4691,11 @@ static void UpdateLeave() {
             reinterpret_cast<Transfer>(s_game_base + 0xee2650)(manager, peer, LEAVE_PACKET, &trip,
                                                                sizeof(trip));
         }
-        if (s_shared_progress && report && !guest && InSession()) {
-            static std::vector<s32> doors;
-            static size_t at = 0;
-            if (at >= doors.size()) {
-                doors = OpenDoors();
-                at = 0;
+        for (ProgressPacket* part : {&door_part, &progress_part}) {
+            if (part->count != 0) {
+                reinterpret_cast<Transfer>(s_game_base + 0xee2650)(manager, peer, LEAVE_PACKET, part,
+                                                                   sizeof(*part));
             }
-            ProgressPacket part{DOOR_MAGIC, 0, {}};
-            for (; at < doors.size() && part.count < static_cast<s32>(std::size(part.flags)); at++) {
-                part.flags[part.count++] = doors[at];
-            }
-            if (part.count != 0) {
-                reinterpret_cast<Transfer>(s_game_base + 0xee2650)(manager, peer, LEAVE_PACKET, &part,
-                                                                   sizeof(part));
-            }
-        }
-        if (s_shared_progress && report && !guest && !s_progress.empty()) {
-            static size_t at = 0;
-            ProgressPacket part{PROGRESS_MAGIC, 0, {}};
-            for (at = at < s_progress.size() ? at : 0;
-                 at < s_progress.size() && part.count < static_cast<s32>(std::size(part.flags)); at++) {
-                part.flags[part.count++] = s_progress[at];
-            }
-            reinterpret_cast<Transfer>(s_game_base + 0xee2650)(manager, peer, LEAVE_PACKET, &part,
-                                                               sizeof(part));
         }
         if (s_fighting && report) {
             u32 fighting = FIGHT_MAGIC;
@@ -5145,7 +5186,12 @@ static void StartTunnel(const WanSettings& wan, MiniServer::Config& sign_in, Min
     }
     WanLink::TunnelConfig config;
     config.link.identity_file = "/data/ds3coop/wan_identity.txt";
-    config.link.peers = {std::strtoull(wan.peer.c_str(), nullptr, 16)};
+    std::vector<std::string> codes; // "code,code,code"
+    std::istringstream list{wan.peer};
+    for (std::string code; std::getline(list, code, ',');) {
+        codes.push_back(code);
+        config.link.peers.push_back(std::strtoull(code.c_str(), nullptr, 16));
+    }
     config.link.relay_only = wan.mode == "relay";
     config.link.log = [](const std::string& text) { LOG_INFO(shadNet, "DS3 {}", text); };
     config.address = wan.address;
@@ -5156,13 +5202,16 @@ static void StartTunnel(const WanSettings& wan, MiniServer::Config& sign_in, Min
     }
     // Only one side dials; the other still needs an entry to accept links.
     static constexpr const char* NOBODY = "127.0.0.1:9";
-    const auto through = [&](int i) {
-        return tunnel->Dials() ? "127.0.0.1:" + std::to_string(config.stream_ports[i]) : std::string{NOBODY};
-    };
-    sign_in.peers.push_back(through(0));
-    game.peers.push_back(through(1));
+    for (size_t i = 0; i < codes.size(); i++) {
+        const auto through = [&](int stream) {
+            return tunnel->Dials(i) ? "127.0.0.1:" + std::to_string(tunnel->StreamPort(i, stream))
+                                    : std::string{NOBODY};
+        };
+        sign_in.peers.push_back(through(0));
+        game.peers.push_back(through(1));
+        sign_in.tunnel_ports["DS3-" + codes[i]] = tunnel->RelayPort(i);
+    }
     sign_in.tunnel_address = config.address;
-    sign_in.tunnel_port = config.relay_port;
 }
 
 static void StartServers(u16 login_port, std::vector<std::string> linked, const WanSettings& wan,
@@ -5195,7 +5244,15 @@ static void StartServers(u16 login_port, std::vector<std::string> linked, const 
         LOG_NOTIFICATION(shadNet, "Co-op servers: account or key file is missing");
         return;
     }
-    sign_in.log = game.log = [](const std::string& text) { LOG_INFO(shadNet, "DS3 server: {}", text); };
+    sign_in.log = game.log = [](const std::string& text) {
+        LOG_INFO(shadNet, "DS3 server: {}", text);
+        static std::atomic<u64> next_hint{0};
+        const u64 now = sceKernelGetProcessTime();
+        if (text.find("refused, different key") != std::string::npos && now >= next_hint) {
+            next_hint = now + 120000000;
+            LOG_NOTIFICATION(shadNet, "Co-op: everybody has to pick the same group of friends");
+        }
+    };
     const auto start = [](void* (*run)(void*)) {
         static constexpr size_t STACK = 1024 * 1024;
         pthread_attr_t attributes;
